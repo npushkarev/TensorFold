@@ -128,4 +128,5 @@ pub const rules = [_]Rule{
     .{ .name = "TF_FLASHNEXT_HIP_EXL3", .scope = .hip, .kind = .flag, .blank_default = false, .forms = "0 or 1 (default 0 refuses unqualified EXL3 HIP serving)" },
     .{ .name = "TF_DFLASH2_PRUNED_VOCAB", .scope = .metal, .kind = .u32, .blank_default = false, .zero_ok = true, .forms = "0 or a positive vocabulary cap (default 0 preserves the legacy draft head)" },
     .{ .name = "TF_X_DECODE_FEEDBACK", .scope = .cuda, .kind = .flag, .blank_default = false, .forms = "0 or 1 (default 0; 1 is refused until a CUDA family decodes through the token feedback ring)" },
+    .{ .name = "TF_METAL_BATCHED_DFLASH2_VERIFY", .scope = .common, .kind = .flag, .blank_default = false, .forms = "0 or 1 (verified dormant opt-in row-invariant Metal batched DFlash2 verify planner; default 0; 1 refused until wired into live serving)" },
 };
