@@ -2246,6 +2246,11 @@
       "name": "TF_X_DECODE_FEEDBACK",
       "kind": "environment",
       "reason": "CUDA decode feedback switch, refused by name at startup while no CUDA family decodes through it; not a Qwen3.5 path."
+    },
+    {
+      "name": "TF_QWEN4_METAL_CHUNK_INVARIANT_PREFILL",
+      "kind": "environment",
+      "reason": "Qwen4 Metal prompt cadence only; every other opener, this family's included, refuses 1 by name before checkpoint or device work, so no path here reads it"
     }
   ]
 }

@@ -24,6 +24,8 @@ pub fn Adapter(comptime E: type, comptime D: type, comptime L: type) type {
         tap_reach: usize = 0,
         vision: ?VisionHook = null,
         pens: L.penalty_rows.Entries = .{},
+        /// TF_QWEN4_METAL_CHUNK_INVARIANT_PREFILL's fixed tile (0: off): prompt forwards end on its absolute grid.
+        grid: usize = 0,
         pub fn init(a: std.mem.Allocator, e: *E, d: *D) !Self {
             const lanes = try a.alloc(Lane, e.o.streams);
             @memset(lanes, .{});
@@ -42,7 +44,7 @@ pub fn Adapter(comptime E: type, comptime D: type, comptime L: type) type {
             return .{ .exact_width = @intCast(l.e.o.window), .hidden_rows = true, .batch_rows = @intCast(l.e.plan.rows), .max_streams = @intCast(l.lanes.len), .streams_exact = l.lanes.len > 1, .copy_drafts = true };
         }
         pub fn backend(l: *Self) be.Backend {
-            return .{ .ptr = l, .penalties = @hasDecl(D, "penalize"), .vtable = &.{ .prefill = prefill, .prefill_step = step, .cancel_prefill = cancelPrefill, .first = first, .first_masked = firstMasked, .queue = queue, .read = read, .verify = verify, .keep = keep, .draft = draft, .release = release, .reports_fill = true, .prepare_features = prepareFeatures, .features = features } };
+            return .{ .ptr = l, .penalties = @hasDecl(D, "penalize"), .chunk_invariant = l.grid > 0, .vtable = &.{ .prefill = prefill, .prefill_step = step, .cancel_prefill = cancelPrefill, .first = first, .first_masked = firstMasked, .queue = queue, .read = read, .verify = verify, .keep = keep, .draft = draft, .release = release, .reports_fill = true, .prepare_features = prepareFeatures, .features = features } };
         }
         /// The one tap a drafter may read: the final hyper-connection streams, past the last layer.
         pub fn finalTap(l: *const Self) u32 {
@@ -132,8 +134,8 @@ pub fn Adapter(comptime E: type, comptime D: type, comptime L: type) type {
         fn prefill(p: *anyopaque, s: *L.Stream) !void {
             while (!try step(p, s, 0)) {}
         }
-        /// One prompt-pass chunk of the engine's own window. `_: u32` keeps that window's grid.
-        fn step(p: *anyopaque, s: *L.Stream, _: u32) !bool {
+        /// One prompt-pass chunk of the engine's own window; under the chunk grid, to its next tile within `max_rows`.
+        fn step(p: *anyopaque, s: *L.Stream, max_rows: u32) !bool {
             const l = self(p);
             const lane = l.find(s) catch try l.acquire(s);
             if (s.isCancelled()) {
@@ -147,6 +149,7 @@ pub fn Adapter(comptime E: type, comptime D: type, comptime L: type) type {
             if (lane.filled == s.prompt_len) return true;
             const step_win = if (s.images.len > 0) @min(@as(usize, 256), @import("native_admission.zig").prefillWindow(l.e.o)) else @import("native_admission.zig").prefillWindow(l.e.o);
             var end = @min(s.prompt_len, lane.filled + step_win);
+            if (l.grid > 0) end = gridEnd(l.grid, s, lane.filled, max_rows);
             for (s.chunks) |cut| if (cut > lane.filled) {
                 end = @min(end, cut);
                 break;
@@ -175,6 +178,12 @@ pub fn Adapter(comptime E: type, comptime D: type, comptime L: type) type {
                 break;
             };
             return end == s.prompt_len;
+        }
+        /// The chunk grid's end; image prompts keep their 256-row cap as a grid of its own.
+        fn gridEnd(tile: usize, s: *const L.Stream, filled: usize, max_rows: u32) usize {
+            const g = @import("chunk_grid.zig");
+            const marks = if (s.images.len == 0) g.firstAfter(s.reuse.marks, filled) else null;
+            return g.end(if (s.images.len > 0) @min(tile, 256) else tile, filled, s.prompt_len, max_rows, marks);
         }
         fn cancelPrefill(p: *anyopaque, s: *L.Stream) !void {
             const l = self(p);
