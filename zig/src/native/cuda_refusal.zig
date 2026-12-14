@@ -501,6 +501,10 @@ pub fn startup(a: std.mem.Allocator, o: api.Open, problem: *[]const u8) !bool {
         problem.* = why;
         return true;
     }
+    if (@import("sys").metal_idle_hold.refusal(settings.rawText("TF_METAL_IDLE_RESIDENCY_HOLD"), .non_metal)) |why| {
+        problem.* = why;
+        return true;
+    }
     if (o.fsrRefusal("cuda")) |why| {
         problem.* = why;
         return true;
