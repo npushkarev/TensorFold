@@ -501,6 +501,10 @@ pub fn startup(a: std.mem.Allocator, o: api.Open, problem: *[]const u8) !bool {
         problem.* = why;
         return true;
     }
+    if (@import("sys").kv_sched_guard.refusal(settings.rawText("TF_KV_SCHED_FUZZ_GUARD"))) |why| {
+        problem.* = why;
+        return true;
+    }
     if (o.fsrRefusal("cuda")) |why| {
         problem.* = why;
         return true;
