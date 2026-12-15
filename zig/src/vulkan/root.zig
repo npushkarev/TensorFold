@@ -29,6 +29,8 @@ pub const arena = @import("arena.zig");
 pub const ops = @import("ops.zig");
 pub const ops_q4 = @import("ops_q4.zig");
 pub const tfq6_a8 = @import("tfq6_a8.zig");
+pub const tfq6_prepare_sg = @import("tfq6_prepare_sg.zig");
+pub const tfq6_images = @import("tfq6_images.zig");
 pub const qwen4_dense = @import("qwen4_dense.zig");
 pub const tile = @import("tile.zig");
 pub const norm_mlp = @import("norm_mlp.zig");
@@ -52,4 +54,6 @@ test {
     _ = @import("dispatch_cache.zig");
     _ = @import("subgroup.zig");
     _ = @import("ple_path.zig");
+    _ = @import("tfq6_prepare_sg.zig");
+    _ = @import("tfq6_images.zig");
 }
