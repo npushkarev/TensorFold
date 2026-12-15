@@ -8,6 +8,7 @@ const affine_mm = @import("../../core/affine_mm.zig");
 const mm_groups = @import("mm_groups.zig");
 const hc = @import("../../core/hc.zig");
 const wide = @import("wide.zig");
+const pipes32 = @import("pipes32.zig");
 
 /// The route's shape (config.zig refuses other checkpoints).
 pub const route_shape: moe_route.Shape = .{ .hidden = 4096, .experts = 288, .topk = 8 };
@@ -127,6 +128,7 @@ pub const Kernels = struct {
     mm_groups: mm_groups.Pipes, // the routed gathers walked in column groups (mm_groups.zig): mm_bf16's bits
     mm_f32: affine_mm.Pipes, // and with fp32 out: expert parallel by rows' down partials
     wide: ?wide.Pipes = null, // the products at other widths (wide.zig), for a checkpoint that has one
+    f32: ?pipes32.Pipes = null, // opt-in float32 activation pipelines (pipes32.zig), loaded only for f32
     m3_fast: bool, // pre-M5 Metal dispatch geometry (32x64 affine_mm, 4-sg KDA scan, 32x64/64 index NAX)
 
     pub fn deinit(k: *Kernels) void {
@@ -134,8 +136,17 @@ pub const Kernels = struct {
         inline for (info.field_names, info.field_types) |name, T| {
             if (T == mtl.Pipeline) @field(k, name).deinit() else if (T == ?wide.Pipes) {
                 if (k.wide) |*w| w.deinit();
+            } else if (T == ?pipes32.Pipes) {
+                if (k.f32) |*p| p.deinit();
             } else if (T != u64 and T != bool) for (&@field(k, name)) |*p| p.deinit();
         }
+    }
+
+    /// Opt-in float32 activation pipelines, once: their sources and layout salt join f32's `source_hash` only.
+    pub fn enableF32(k: *Kernels, device: mtl.Device) !void {
+        if (k.f32 != null) return;
+        k.f32 = try pipes32.Pipes.load(device);
+        k.source_hash ^= k.f32.?.hash;
     }
 
     /// The other widths' pipelines, once: their sources join the hash a learned state's identity reads.
@@ -355,6 +366,7 @@ pub fn visitSources(gpa: std.mem.Allocator, device: mtl.Device, visitor: anytype
 
 fn assemble(gpa: std.mem.Allocator, device: mtl.Device, k: *Kernels, visitor: anytype) !void {
     k.wide = null;
+    k.f32 = null;
     const m3_fast = !device.tensorUnits();
     k.m3_fast = m3_fast;
     var jobs: [generated.len + 29]Job = undefined;
@@ -501,6 +513,7 @@ fn assemble(gpa: std.mem.Allocator, device: mtl.Device, k: *Kernels, visitor: an
             };
             try visitor.rawFrom("glm", j.names[0], origins, j.source);
         }
+        try pipes32.visitSources(visitor);
         return;
     }
     var sources_seen = std.hash.Wyhash.init(0x6b);
