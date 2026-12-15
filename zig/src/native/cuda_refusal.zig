@@ -496,6 +496,7 @@ test "the CUDA server's startup check covers the Flash Next table only for a Fla
 
 /// Validate CUDA settings and residency support before checkpoint or driver work at direct entry points.
 pub fn startup(a: std.mem.Allocator, o: api.Open, problem: *[]const u8) !bool {
+    if (try @import("sys").dsv41_mxfp8_tc.refused(a, "cuda", problem)) return true;
     const settings = @import("sys").environment;
     if (try settings.refusal(a, settings.Process{}, startupFlags(o))) |why| {
         problem.* = why;
