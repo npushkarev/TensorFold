@@ -22,12 +22,16 @@ pub fn opened(e: *Engine, s: *Stream, reach: open.Reach, hook: ?be.Committed) !v
     s.cache_len = s.prompt_len;
     const position: u64 = s.prompt_len;
     const drawn = try e.drawFirst(s, position);
-    var feed: be.Feed = .{ .handle = drawn };
-    if (try e.forcedNext(s)) |t| feed = .{ .value = t };
+    var unread = true; // one read attempt consumes the draw whatever it returns, so it is never tried twice
+    errdefer if (unread) {
+        _ = e.backend.read(drawn) catch 0; // a failure before the read still gives the draw's ring slot back
+    };
+    const forced = try e.forcedNext(s);
     const depth = try open.firstDepth(e, s, reach);
-    const value = try e.readFeed(feed);
+    unread = false;
+    const actual = try e.backend.read(drawn); // read forced or not, as land.zig reads a queued draw
+    const value = forced orelse actual;
     if (e.log != null) {
-        const actual = if (feed == .handle) value else try e.backend.read(drawn);
         try trail.event(e, &.{ f("ev", str("first")), f("stream", str(s.id)), f("position", int(position)), f("drawn", int(actual)), f("token", int(value)) });
     }
     var row: [1]LogRow = undefined;
