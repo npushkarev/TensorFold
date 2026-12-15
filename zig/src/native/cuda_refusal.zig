@@ -509,6 +509,10 @@ pub fn startup(a: std.mem.Allocator, o: api.Open, problem: *[]const u8) !bool {
         problem.* = why;
         return true;
     }
+    if (try @import("sys").flashnext_kv_fp8.cudaRefusal(o.model_type)) |why| {
+        problem.* = why;
+        return true;
+    }
     return false;
 }
 

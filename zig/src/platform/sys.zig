@@ -12,6 +12,7 @@ pub const env = if (windows) @import("win_c.zig") else struct {
     pub extern "c" fn unsetenv(name: [*:0]const u8) c_int;
 };
 pub const environment = @import("environment.zig");
+pub const flashnext_kv_fp8 = @import("flashnext_kv_fp8.zig");
 pub const tune_catalog = @import("tune_catalog.zig");
 pub const atomic_file = @import("atomic_file.zig");
 pub const folder_lock = @import("folder_lock.zig");
